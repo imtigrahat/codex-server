@@ -10,6 +10,7 @@ const state = {
   marketOpen: true,
   lastCandleDhaka: null,
   flat: false,
+  loading: false,
   signals: [],
   account: null,
   journal: [],
@@ -156,8 +157,11 @@ function aggregate(candles, tfMin) {
 }
 
 async function loadCandles() {
+  const sym = state.symbol;
+  state.loading = true;
   try {
-    const d = await jget('/api/candles?symbol=' + state.symbol + '&minutes=1440');
+    const d = await jget('/api/candles?symbol=' + sym + '&minutes=1440');
+    if (sym !== state.symbol) return; // pair changed mid-fetch — drop stale data
     state.candles = d.candles || [];
     state.source = d.source || '';
     state.marketOpen = d.marketOpen;
@@ -170,9 +174,12 @@ async function loadCandles() {
       (state.source ? 'Source: ' + state.source.toUpperCase() : 'Source: —')
       + (state.flat ? ' · line chart (1m closes only)' : '')
       + (state.candles.length ? ' · ' + state.candles.length + ' candles' : ' · no candles');
-    drawChart();
   } catch (e) {
+    if (sym !== state.symbol) return;
     $('#chart-src').textContent = 'Chart feed error: ' + e.message;
+  } finally {
+    if (sym === state.symbol) state.loading = false;
+    drawChart();
   }
 }
 
@@ -189,7 +196,7 @@ function drawChart() {
   if (!data.length) {
     ctx.fillStyle = '#8b96c2';
     ctx.textAlign = 'center';
-    ctx.fillText(state.marketOpen ? 'Loading candles…' : 'Market closed — no candles in this window', W / 2, H / 2);
+    ctx.fillText((state.loading || state.marketOpen) ? 'Loading candles…' : 'Market closed — no candles in this window', W / 2, H / 2);
     return;
   }
   let hi = -Infinity, lo = Infinity;
@@ -277,6 +284,7 @@ function openSignalChart(sig) {
   const m = String(sig.entryTime || '00:00').match(/^(\d{1,2}):(\d{2})/);
   const entryMs = m ? Date.UTC(g('year'), g('month') - 1, g('day'), parseInt(m[1], 10) - 6, parseInt(m[2], 10)) : null;
   state.focus = entryMs ? { pair: sig.pair, entryMs, outcome: null } : null;
+  state.candles = []; state.loading = true;
   showView('chart');
   loadCandles();
 }
@@ -289,7 +297,7 @@ PAIRS.forEach((p) => {
   sel.appendChild(o);
 });
 sel.value = state.symbol;
-sel.addEventListener('change', () => { state.symbol = sel.value; state.focus = null; loadCandles(); });
+sel.addEventListener('change', () => { state.symbol = sel.value; state.focus = null; state.candles = []; state.loading = true; drawChart(); loadCandles(); });
 document.querySelectorAll('#tf-buttons button').forEach((b) => {
   b.addEventListener('click', () => {
     state.tf = parseInt(b.dataset.tf, 10);

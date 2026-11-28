@@ -168,7 +168,7 @@ async function loadCandles() {
     $('#live-label').textContent = state.marketOpen ? 'LIVE' : 'MARKET CLOSED — LAST SESSION ' + (state.lastCandleDhaka || '');
     $('#chart-src').textContent =
       (state.source ? 'Source: ' + state.source.toUpperCase() : 'Source: —')
-      + (state.flat ? ' · 1m closes only (flat candles)' : '')
+      + (state.flat ? ' · line chart (1m closes only)' : '')
       + (state.candles.length ? ' · ' + state.candles.length + ' candles' : ' · no candles');
     drawChart();
   } catch (e) {
@@ -214,16 +214,32 @@ function drawChart() {
   for (let i = 0; i < data.length; i += Math.ceil(data.length / 5)) {
     ctx.fillText(fmtDhaka(data[i].t), x(i), H - 6 * dpr);
   }
-  // candles
-  const bw = Math.max(1.5 * dpr, (plotW / data.length) * 0.62);
-  for (let i = 0; i < data.length; i++) {
-    const c = data[i];
-    const up = c.c >= c.o;
-    ctx.strokeStyle = up ? '#22e584' : '#ff5470';
-    ctx.fillStyle = up ? '#22e584' : '#ff5470';
-    ctx.beginPath(); ctx.moveTo(x(i), y(c.h)); ctx.lineTo(x(i), y(c.l)); ctx.stroke();
-    const top = y(Math.max(c.o, c.c)), bot = y(Math.min(c.o, c.c));
-    ctx.fillRect(x(i) - bw / 2, top, bw, Math.max(1.5 * dpr, bot - top));
+  // candles — flat feed (Yahoo FX 1m is close-only) draws as a line of closes
+  if (state.flat) {
+    ctx.strokeStyle = '#4d7cfe';
+    ctx.lineWidth = 2 * dpr;
+    ctx.beginPath();
+    data.forEach((c, i) => { if (i === 0) ctx.moveTo(x(i), y(c.c)); else ctx.lineTo(x(i), y(c.c)); });
+    ctx.stroke();
+    ctx.lineTo(x(data.length - 1), padT + plotH);
+    ctx.lineTo(x(0), padT + plotH);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(77,124,254,.10)';
+    ctx.fill();
+    const lastC = data[data.length - 1];
+    ctx.fillStyle = '#4d7cfe';
+    ctx.beginPath(); ctx.arc(x(data.length - 1), y(lastC.c), 3.5 * dpr, 0, Math.PI * 2); ctx.fill();
+  } else {
+    const bw = Math.max(1.5 * dpr, (plotW / data.length) * 0.62);
+    for (let i = 0; i < data.length; i++) {
+      const c = data[i];
+      const up = c.c >= c.o;
+      ctx.strokeStyle = up ? '#22e584' : '#ff5470';
+      ctx.fillStyle = up ? '#22e584' : '#ff5470';
+      ctx.beginPath(); ctx.moveTo(x(i), y(c.h)); ctx.lineTo(x(i), y(c.l)); ctx.stroke();
+      const top = y(Math.max(c.o, c.c)), bot = y(Math.min(c.o, c.c));
+      ctx.fillRect(x(i) - bw / 2, top, bw, Math.max(1.5 * dpr, bot - top));
+    }
   }
   // last price line
   const last = data[data.length - 1];

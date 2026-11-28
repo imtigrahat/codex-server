@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.19.2","lzma":"^2.3.2"},"description":"Codex Server — watches the Kazi Arpa Telegram channel, paper-trades its signals on a virtual $50 balance, and serves a live-chart dashboard. No paid services, no API keys.","engines":{"node":">=18"},"license":"MIT","main":"server.js","name":"codex-server","scripts":{"start":"node server.js"},"version":"1.0.0"}
